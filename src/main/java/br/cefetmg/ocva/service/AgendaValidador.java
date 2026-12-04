@@ -46,6 +46,28 @@ public class AgendaValidador {
     }
 
     /**
+     * Registro de um ensaio que já aconteceu: a data deve estar no formato
+     * "aaaa-mm-ddThh:mm:ss" e ser de hoje ou de um dia anterior.
+     */
+    public static void validarDataRegistro(String data) {
+        if (data == null || data.isBlank()) {
+            throw erro("A data é obrigatória.");
+        }
+
+        LocalDateTime dataHora;
+        try {
+            dataHora = LocalDateTime.parse(data);
+        } catch (DateTimeParseException e) {
+            throw erro("Data inválida. Use o formato aaaa-mm-ddThh:mm:ss.");
+        }
+
+        if (dataHora.toLocalDate().isAfter(EncontroConversor.hoje())) {
+            throw erro("Só é possível registrar ensaios de hoje ou de dias anteriores. "
+                    + "Para ensaios futuros, use Marcar encontro.");
+        }
+    }
+
+    /**
      * Retorna apenas o dia (aaaa-mm-dd) de uma data "aaaa-mm-ddThh:mm:ss".
      */
     public static String pegarDia(String data) {

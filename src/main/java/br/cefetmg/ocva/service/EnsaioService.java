@@ -181,8 +181,10 @@ public class EnsaioService {
         ensaio.setEvento(referencias.buscarEvento(dto.getEventoId()));
     }
 
+    // Ensaios cadastrados direto são registros de ensaios que já aconteceram (hoje ou antes).
+    // Ensaios futuros são marcados como encontro do tipo Ensaio.
     private void validarData(String data, Long ensaioId) {
-        AgendaValidador.validarData(data);
+        AgendaValidador.validarDataRegistro(data);
 
         // No cadastro o ensaio ainda não tem id, então usamos 0 (nenhum ensaio tem esse id)
         Long idIgnorado = ensaioId == null ? 0L : ensaioId;
