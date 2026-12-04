@@ -32,16 +32,18 @@ public class EventoMarcadoService {
     private final EncontroRepository encontroRepository;
     private final AtualizadorAgenda atualizador;
     private final AgendaReferencias referencias;
+    private final EnsaiosAutomaticos ensaiosAutomaticos;
 
     public EventoMarcadoService(EventoMarcadoRepository repository, MusicoRepository musicoRepository,
             EnsaioRepository ensaioRepository, EncontroRepository encontroRepository,
-            AtualizadorAgenda atualizador, AgendaReferencias referencias) {
+            AtualizadorAgenda atualizador, AgendaReferencias referencias, EnsaiosAutomaticos ensaiosAutomaticos) {
         this.repository = repository;
         this.musicoRepository = musicoRepository;
         this.ensaioRepository = ensaioRepository;
         this.encontroRepository = encontroRepository;
         this.atualizador = atualizador;
         this.referencias = referencias;
+        this.ensaiosAutomaticos = ensaiosAutomaticos;
     }
 
     /** Eventos que ainda não aconteceram, do mais próximo para o mais distante. */
@@ -74,7 +76,11 @@ public class EventoMarcadoService {
         preencher(evento, dto, true);
         evento.setInteressados(new ArrayList<>());
         evento.setRecusados(new ArrayList<>());
-        return new EventoMarcadoResponseDTO(repository.save(evento));
+        EventoMarcado salvo = repository.save(evento);
+
+        // Marca os ensaios (segundas, quartas e véspera) e a passagem de som do evento
+        ensaiosAutomaticos.marcar(salvo);
+        return new EventoMarcadoResponseDTO(salvo);
     }
 
     @Transactional
@@ -94,12 +100,15 @@ public class EventoMarcadoService {
         evento.getInteressados().clear();
         evento.getRecusados().clear();
 
-        // Os ensaios do evento ficam sem evento
+        // Ensaios que já aconteceram ficam sem evento
         for (Ensaio ensaio : ensaioRepository.findByEventoMarcadoId(id)) {
             ensaio.setEventoMarcado(null);
         }
+        // Ensaios que ainda não aconteceram são desmarcados junto com o evento
         for (Encontro encontro : encontroRepository.findByEventoMarcadoId(id)) {
-            encontro.setEventoMarcado(null);
+            encontro.getInteressados().clear();
+            encontro.getRecusados().clear();
+            encontroRepository.delete(encontro);
         }
         repository.delete(evento);
         return resposta;
