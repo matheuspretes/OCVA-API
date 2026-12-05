@@ -56,6 +56,29 @@ public class AgendaReferencias {
     }
 
     /**
+     * Id do maestro responsável:
+     * 1) o informado no pedido;
+     * 2) senão, o que já estava salvo (edição);
+     * 3) senão, quem está cadastrando, se for maestro.
+     */
+    public Long maestroOuCriador(Long maestroId, Long criadorId, Musico maestroAtual) {
+        if (maestroId != null) {
+            return maestroId;
+        }
+        if (maestroAtual != null) {
+            return maestroAtual.getId();
+        }
+        if (criadorId == null) {
+            return null;
+        }
+        Musico criador = musicoRepository.findById(criadorId).orElse(null);
+        if (criador != null && "maestro".equalsIgnoreCase(criador.getTipo())) {
+            return criador.getId();
+        }
+        return null;
+    }
+
+    /**
      * Monta a lista de músicos escalados.
      * Músicos desativados não podem ser adicionados, mas quem já estava na lista continua.
      */

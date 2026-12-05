@@ -53,7 +53,8 @@ public class EnsaioService {
 
         Ensaio ensaio = converter(dto);
         ensaio.setId(null);
-        ensaio.setMaestro(referencias.buscarMaestro(dto.getMaestroId(), null));
+        ensaio.setMaestro(referencias.buscarMaestro(
+                referencias.maestroOuCriador(dto.getMaestroId(), dto.getCriadorId(), null), null));
         definirEvento(ensaio, dto);
         ensaio.setMusicos(referencias.buscarMusicos(dto.getMusicoIds(), null));
         // Todos os músicos escalados começam com presença
@@ -83,7 +84,9 @@ public class EnsaioService {
         ensaio.setData(dto.getData());
         ensaio.setDescricao(dto.getDescricao());
         ensaio.setTitulo(dto.getTitulo());
-        ensaio.setMaestro(referencias.buscarMaestro(dto.getMaestroId(), ensaio.getMaestro()));
+        ensaio.setMaestro(referencias.buscarMaestro(
+                referencias.maestroOuCriador(dto.getMaestroId(), dto.getCriadorId(), ensaio.getMaestro()),
+                ensaio.getMaestro()));
         definirEvento(ensaio, dto);
         ensaio.setMusicos(referencias.buscarMusicos(dto.getMusicoIds(), ensaio.getMusicos()));
         // Quem entrou na escalação ganha presença; quem saiu perde a marcação

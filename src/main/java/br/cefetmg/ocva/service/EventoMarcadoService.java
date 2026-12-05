@@ -155,7 +155,9 @@ public class EventoMarcadoService {
         evento.setLocal(texto(dto.getLocal(), "o local", 160));
         evento.setDescricao(texto(dto.getDescricao(), "a descrição", 5000));
         evento.setBanner(dto.getBanner() == null || dto.getBanner().isBlank() ? null : dto.getBanner());
-        evento.setMaestro(referencias.buscarMaestro(dto.getMaestroId(), evento.getMaestro()));
+        evento.setMaestro(referencias.buscarMaestro(
+                referencias.maestroOuCriador(dto.getMaestroId(), dto.getCriadorId(), evento.getMaestro()),
+                evento.getMaestro()));
         if (novo || dto.getCriadorId() != null) {
             evento.setCriador(dto.getCriadorId() == null ? null : buscarMusico(dto.getCriadorId()));
         }
