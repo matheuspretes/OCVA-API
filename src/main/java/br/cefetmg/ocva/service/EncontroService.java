@@ -203,7 +203,9 @@ public class EncontroService {
         encontro.setTitulo(titulo);
         encontro.setDescricao(descricao);
         encontro.setTipo(tipo);
-        encontro.setMaestro(referencias.buscarMaestro(dto.getMaestroId(), encontro.getMaestro()));
+        encontro.setMaestro(referencias.buscarMaestro(
+                referencias.maestroOuCriador(dto.getMaestroId(), dto.getCriadorId(), encontro.getMaestro()),
+                encontro.getMaestro()));
 
         // Só ensaios ficam ligados a um evento
         if (tipo.ehEnsaio()) {
