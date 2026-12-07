@@ -34,14 +34,17 @@ public class EncontroService {
     private final MusicoRepository musicoRepository;
     private final AtualizadorAgenda atualizador;
     private final AgendaReferencias referencias;
+    private final NotificacaoService notificacoes;
 
     public EncontroService(EncontroRepository encontroRepository, TipoEncontroRepository tipoRepository,
-            MusicoRepository musicoRepository, AtualizadorAgenda atualizador, AgendaReferencias referencias) {
+            MusicoRepository musicoRepository, AtualizadorAgenda atualizador, AgendaReferencias referencias,
+            NotificacaoService notificacoes) {
         this.encontroRepository = encontroRepository;
         this.tipoRepository = tipoRepository;
         this.musicoRepository = musicoRepository;
         this.atualizador = atualizador;
         this.referencias = referencias;
+        this.notificacoes = notificacoes;
     }
 
     // ---------- Tipos ----------
@@ -125,7 +128,13 @@ public class EncontroService {
         preencher(encontro, dto, true);
         encontro.setInteressados(new ArrayList<>());
         encontro.setRecusados(new ArrayList<>());
-        return new EncontroResponseDTO(encontroRepository.save(encontro));
+        Encontro salvo = encontroRepository.save(encontro);
+
+        boolean ehEnsaio = salvo.getTipo().ehEnsaio();
+        notificacoes.enviarParaTodos(ehEnsaio ? "Novo ensaio marcado" : "Novo encontro: " + salvo.getTipo().getNome(),
+                salvo.getTitulo() + " — " + TextoAgenda.quando(salvo.getData(), salvo.getHora()) + ". Diga se vai no app.",
+                ehEnsaio ? "/ensaios" : "/encontros");
+        return new EncontroResponseDTO(salvo);
     }
 
     @Transactional
@@ -134,7 +143,17 @@ public class EncontroService {
             throw erro(HttpStatus.BAD_REQUEST, "id é obrigatório");
         }
         Encontro encontro = buscarEncontro(dto.getId());
+        String antes = TextoAgenda.quando(encontro.getData(), encontro.getHora());
         preencher(encontro, dto, false);
+        String depois = TextoAgenda.quando(encontro.getData(), encontro.getHora());
+
+        // Mudou de dia ou horário: avisa e libera os lembretes de novo
+        if (!antes.equals(depois)) {
+            encontro.setLembreteVesperaEnviado(false);
+            encontro.setLembreteProximoEnviado(false);
+            notificacoes.enviarParaTodos("Mudou de horário: " + encontro.getTitulo(),
+                    "Era " + antes + ", agora é " + depois + ".", "/inicio");
+        }
         return new EncontroResponseDTO(encontroRepository.save(encontro));
     }
 
@@ -145,6 +164,9 @@ public class EncontroService {
         encontro.getInteressados().clear();
         encontro.getRecusados().clear();
         encontroRepository.delete(encontro);
+
+        notificacoes.enviarParaTodos("Desmarcado: " + encontro.getTitulo(),
+                "O encontro de " + TextoAgenda.quando(encontro.getData(), encontro.getHora()) + " foi desmarcado.", "/inicio");
         return resposta;
     }
 

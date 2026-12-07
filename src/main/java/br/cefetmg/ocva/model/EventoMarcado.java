@@ -77,4 +77,9 @@ public class EventoMarcado {
         inverseJoinColumns = @JoinColumn(name = "musico_id")
     )
     private List<Musico> recusados;
+
+    // Lembretes já enviados (véspera = 24h antes; próximo = 2h antes)
+    private Boolean lembreteVesperaEnviado;
+
+    private Boolean lembreteProximoEnviado;
 }
