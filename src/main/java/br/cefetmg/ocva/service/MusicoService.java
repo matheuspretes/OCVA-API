@@ -10,10 +10,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import br.cefetmg.ocva.model.Aviso;
 import br.cefetmg.ocva.model.CodigoAcesso;
 import br.cefetmg.ocva.model.Musico;
 import br.cefetmg.ocva.dto.MusicoRequestDTO;
 import br.cefetmg.ocva.dto.MusicoResponseDTO;
+import br.cefetmg.ocva.repository.AvisoRepository;
 import br.cefetmg.ocva.repository.CodigoAcessoRepository;
 import br.cefetmg.ocva.repository.DispositivoNotificacaoRepository;
 import br.cefetmg.ocva.repository.MusicoRepository;
@@ -24,12 +26,14 @@ public class MusicoService {
     private final MusicoRepository musicoRepository;
     private final CodigoAcessoRepository codigoAcessoRepository;
     private final DispositivoNotificacaoRepository dispositivoRepository;
+    private final AvisoRepository avisoRepository;
 
     public MusicoService(MusicoRepository musicoRepository, CodigoAcessoRepository codigoAcessoRepository,
-            DispositivoNotificacaoRepository dispositivoRepository) {
+            DispositivoNotificacaoRepository dispositivoRepository, AvisoRepository avisoRepository) {
         this.musicoRepository = musicoRepository;
         this.codigoAcessoRepository = codigoAcessoRepository;
         this.dispositivoRepository = dispositivoRepository;
+        this.avisoRepository = avisoRepository;
     }
 
     @Transactional(readOnly = true)
@@ -91,6 +95,10 @@ public class MusicoService {
                         HttpStatus.NOT_FOUND, "Musico com id: " + id + " não encontrado"));
         // Os aparelhos cadastrados para notificações são apagados junto com o usuário
         dispositivoRepository.deleteAll(dispositivoRepository.findByMusicoId(id));
+        // Os avisos que ele publicou continuam no mural, sem autor
+        for (Aviso aviso : avisoRepository.findByAutorId(id)) {
+            aviso.setAutor(null);
+        }
         musicoRepository.delete(musico);
         return musico;
     }
