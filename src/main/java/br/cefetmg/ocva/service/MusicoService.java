@@ -15,6 +15,7 @@ import br.cefetmg.ocva.model.Musico;
 import br.cefetmg.ocva.dto.MusicoRequestDTO;
 import br.cefetmg.ocva.dto.MusicoResponseDTO;
 import br.cefetmg.ocva.repository.CodigoAcessoRepository;
+import br.cefetmg.ocva.repository.DispositivoNotificacaoRepository;
 import br.cefetmg.ocva.repository.MusicoRepository;
 
 @Service
@@ -22,10 +23,13 @@ public class MusicoService {
 
     private final MusicoRepository musicoRepository;
     private final CodigoAcessoRepository codigoAcessoRepository;
+    private final DispositivoNotificacaoRepository dispositivoRepository;
 
-    public MusicoService(MusicoRepository musicoRepository, CodigoAcessoRepository codigoAcessoRepository) {
+    public MusicoService(MusicoRepository musicoRepository, CodigoAcessoRepository codigoAcessoRepository,
+            DispositivoNotificacaoRepository dispositivoRepository) {
         this.musicoRepository = musicoRepository;
         this.codigoAcessoRepository = codigoAcessoRepository;
+        this.dispositivoRepository = dispositivoRepository;
     }
 
     @Transactional(readOnly = true)
@@ -85,6 +89,8 @@ public class MusicoService {
         Musico musico = musicoRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Musico com id: " + id + " não encontrado"));
+        // Os aparelhos cadastrados para notificações são apagados junto com o usuário
+        dispositivoRepository.deleteAll(dispositivoRepository.findByMusicoId(id));
         musicoRepository.delete(musico);
         return musico;
     }
