@@ -33,10 +33,12 @@ public class EventoMarcadoService {
     private final AtualizadorAgenda atualizador;
     private final AgendaReferencias referencias;
     private final EnsaiosAutomaticos ensaiosAutomaticos;
+    private final NotificacaoService notificacoes;
 
     public EventoMarcadoService(EventoMarcadoRepository repository, MusicoRepository musicoRepository,
             EnsaioRepository ensaioRepository, EncontroRepository encontroRepository,
-            AtualizadorAgenda atualizador, AgendaReferencias referencias, EnsaiosAutomaticos ensaiosAutomaticos) {
+            AtualizadorAgenda atualizador, AgendaReferencias referencias, EnsaiosAutomaticos ensaiosAutomaticos,
+            NotificacaoService notificacoes) {
         this.repository = repository;
         this.musicoRepository = musicoRepository;
         this.ensaioRepository = ensaioRepository;
@@ -44,6 +46,7 @@ public class EventoMarcadoService {
         this.atualizador = atualizador;
         this.referencias = referencias;
         this.ensaiosAutomaticos = ensaiosAutomaticos;
+        this.notificacoes = notificacoes;
     }
 
     /** Eventos que ainda não aconteceram, do mais próximo para o mais distante. */
@@ -80,6 +83,10 @@ public class EventoMarcadoService {
 
         // Marca os ensaios (segundas, quartas e véspera) e a passagem de som do evento
         ensaiosAutomaticos.marcar(salvo);
+
+        notificacoes.enviarParaTodos("Novo evento: " + salvo.getTitulo(),
+                TextoAgenda.quando(salvo.getData(), salvo.getHora()) + " em " + salvo.getLocal()
+                        + ". Os ensaios já foram marcados.", "/eventos");
         return new EventoMarcadoResponseDTO(salvo);
     }
 
@@ -89,7 +96,17 @@ public class EventoMarcadoService {
             throw erro(HttpStatus.BAD_REQUEST, "id é obrigatório");
         }
         EventoMarcado evento = buscar(dto.getId());
+        String antes = TextoAgenda.quando(evento.getData(), evento.getHora());
         preencher(evento, dto, false);
+        String depois = TextoAgenda.quando(evento.getData(), evento.getHora());
+
+        // Mudou de dia ou horário: avisa e libera os lembretes de novo
+        if (!antes.equals(depois)) {
+            evento.setLembreteVesperaEnviado(false);
+            evento.setLembreteProximoEnviado(false);
+            notificacoes.enviarParaTodos("Mudou de horário: " + evento.getTitulo(),
+                    "Era " + antes + ", agora é " + depois + ".", "/eventos");
+        }
         return new EventoMarcadoResponseDTO(repository.save(evento));
     }
 
@@ -111,6 +128,10 @@ public class EventoMarcadoService {
             encontroRepository.delete(encontro);
         }
         repository.delete(evento);
+
+        notificacoes.enviarParaTodos("Evento desmarcado: " + evento.getTitulo(),
+                "O evento de " + TextoAgenda.quando(evento.getData(), evento.getHora())
+                        + " e os ensaios dele foram desmarcados.", "/eventos");
         return resposta;
     }
 
