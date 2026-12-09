@@ -17,6 +17,8 @@ import org.springframework.web.bind.annotation.RestController;
 import br.cefetmg.ocva.dto.EventoMarcadoRequestDTO;
 import br.cefetmg.ocva.dto.EventoMarcadoResponseDTO;
 import br.cefetmg.ocva.service.EventoMarcadoService;
+import br.cefetmg.ocva.seguranca.UsuarioLogado;
+import jakarta.servlet.http.HttpServletRequest;
 
 /**
  * Eventos que ainda vão acontecer. Depois da data viram registros em /api/v1/eventos.
@@ -50,7 +52,9 @@ public class EventoMarcadoController {
     }
 
     @PostMapping
-    public EventoMarcadoResponseDTO inserir(@RequestBody EventoMarcadoRequestDTO dto) {
+    public EventoMarcadoResponseDTO inserir(@RequestBody EventoMarcadoRequestDTO dto, HttpServletRequest requisicao) {
+        // Quem marca é sempre quem está logado
+        dto.setCriadorId(UsuarioLogado.da(requisicao).id());
         return service.inserir(dto);
     }
 

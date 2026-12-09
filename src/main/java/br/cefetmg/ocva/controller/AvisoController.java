@@ -10,12 +10,13 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import br.cefetmg.ocva.dto.AvisoRequestDTO;
 import br.cefetmg.ocva.dto.AvisoResponseDTO;
 import br.cefetmg.ocva.service.AvisoService;
+import br.cefetmg.ocva.seguranca.UsuarioLogado;
+import jakarta.servlet.http.HttpServletRequest;
 
 @RestController
 @RequestMapping("/api/v1/avisos")
@@ -35,17 +36,20 @@ public class AvisoController {
     }
 
     @PostMapping
-    public AvisoResponseDTO inserir(@RequestBody AvisoRequestDTO dto) {
+    public AvisoResponseDTO inserir(@RequestBody AvisoRequestDTO dto, HttpServletRequest requisicao) {
+        // O autor é sempre quem está logado
+        dto.setAutorId(UsuarioLogado.da(requisicao).id());
         return service.inserir(dto);
     }
 
     @PutMapping
-    public AvisoResponseDTO atualizar(@RequestBody AvisoRequestDTO dto) {
+    public AvisoResponseDTO atualizar(@RequestBody AvisoRequestDTO dto, HttpServletRequest requisicao) {
+        dto.setAutorId(UsuarioLogado.da(requisicao).id());
         return service.atualizar(dto);
     }
 
     @DeleteMapping("/{id}")
-    public void excluir(@PathVariable Long id, @RequestParam Long usuarioId) {
-        service.excluir(id, usuarioId);
+    public void excluir(@PathVariable Long id, HttpServletRequest requisicao) {
+        service.excluir(id, UsuarioLogado.da(requisicao).id());
     }
 }

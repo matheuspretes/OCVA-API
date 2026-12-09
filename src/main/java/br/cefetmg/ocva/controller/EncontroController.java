@@ -19,6 +19,8 @@ import br.cefetmg.ocva.dto.EncontroResponseDTO;
 import br.cefetmg.ocva.dto.TipoEncontroRequestDTO;
 import br.cefetmg.ocva.model.TipoEncontro;
 import br.cefetmg.ocva.service.EncontroService;
+import br.cefetmg.ocva.seguranca.UsuarioLogado;
+import jakarta.servlet.http.HttpServletRequest;
 
 @RestController
 @RequestMapping("/api/v1/encontros")
@@ -66,7 +68,9 @@ public class EncontroController {
     }
 
     @PostMapping
-    public EncontroResponseDTO inserir(@RequestBody EncontroRequestDTO dto) {
+    public EncontroResponseDTO inserir(@RequestBody EncontroRequestDTO dto, HttpServletRequest requisicao) {
+        // Quem marca é sempre quem está logado
+        dto.setCriadorId(UsuarioLogado.da(requisicao).id());
         return service.inserir(dto);
     }
 

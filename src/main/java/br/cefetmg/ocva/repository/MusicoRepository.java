@@ -7,5 +7,4 @@ import java.util.Optional;
 
 public interface MusicoRepository extends JpaRepository <Musico, Long> {
     Optional<Musico> findByLogin(String login);
-    Optional<Musico> findByLoginAndSenha(String login, String senha);
 }

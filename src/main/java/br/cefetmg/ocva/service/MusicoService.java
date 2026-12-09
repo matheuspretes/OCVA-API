@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -13,12 +14,15 @@ import org.springframework.web.server.ResponseStatusException;
 import br.cefetmg.ocva.model.Aviso;
 import br.cefetmg.ocva.model.CodigoAcesso;
 import br.cefetmg.ocva.model.Musico;
+import br.cefetmg.ocva.dto.LoginResponseDTO;
 import br.cefetmg.ocva.dto.MusicoRequestDTO;
 import br.cefetmg.ocva.dto.MusicoResponseDTO;
 import br.cefetmg.ocva.repository.AvisoRepository;
 import br.cefetmg.ocva.repository.CodigoAcessoRepository;
 import br.cefetmg.ocva.repository.DispositivoNotificacaoRepository;
 import br.cefetmg.ocva.repository.MusicoRepository;
+import br.cefetmg.ocva.seguranca.TokenService;
+import br.cefetmg.ocva.seguranca.UsuarioLogado;
 
 @Service
 public class MusicoService {
@@ -27,13 +31,19 @@ public class MusicoService {
     private final CodigoAcessoRepository codigoAcessoRepository;
     private final DispositivoNotificacaoRepository dispositivoRepository;
     private final AvisoRepository avisoRepository;
+    private final TokenService tokenService;
+
+    // As senhas são guardadas com BCrypt (hash com "sal"): nem quem vê o banco descobre a senha
+    private final BCryptPasswordEncoder criptografia = new BCryptPasswordEncoder();
 
     public MusicoService(MusicoRepository musicoRepository, CodigoAcessoRepository codigoAcessoRepository,
-            DispositivoNotificacaoRepository dispositivoRepository, AvisoRepository avisoRepository) {
+            DispositivoNotificacaoRepository dispositivoRepository, AvisoRepository avisoRepository,
+            TokenService tokenService) {
         this.musicoRepository = musicoRepository;
         this.codigoAcessoRepository = codigoAcessoRepository;
         this.dispositivoRepository = dispositivoRepository;
         this.avisoRepository = avisoRepository;
+        this.tokenService = tokenService;
     }
 
     @Transactional(readOnly = true)
@@ -46,12 +56,25 @@ public class MusicoService {
         return musicoRepository.findById(id).map(MusicoResponseDTO::new).orElse(null);
     }
 
+    /**
+     * Cadastro público (tela de cadastro): a pessoa entra sempre como músico.
+     * A diretoria muda o tipo depois, na tela de Músicos.
+     * Exceção: enquanto não existe nenhuma diretoria, o primeiro cadastro pode escolher o tipo.
+     */
     @Transactional
     public MusicoResponseDTO inserir(MusicoRequestDTO dto) {
+        if (dto.getSenha() == null || dto.getSenha().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe a senha.");
+        }
+        if (musicoRepository.findByLogin(dto.getLogin()).isPresent()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Esse login já existe.");
+        }
         Musico musico = converter(dto);
         musico.setId(null);
-        if (musico.getAtivo() == null) {
-            musico.setAtivo(true);
+        musico.setAtivo(true);
+        musico.setSenha(criptografia.encode(dto.getSenha()));
+        if (existeDiretoria()) {
+            musico.setTipo("musico");
         }
 
         Musico salvo = musicoRepository.save(musico);
@@ -59,10 +82,17 @@ public class MusicoService {
         return new MusicoResponseDTO(salvo);
     }
 
+    /**
+     * Cada um edita os próprios dados; a diretoria edita qualquer usuário.
+     * Só a diretoria muda o tipo (músico, maestro, diretoria) e ativa/desativa usuários.
+     */
     @Transactional
-    public MusicoResponseDTO atualizar(MusicoRequestDTO dto) {
+    public MusicoResponseDTO atualizar(MusicoRequestDTO dto, UsuarioLogado usuario) {
         if (dto.getId() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "id é obrigatório");
+        }
+        if (!usuario.ehDiretoria() && !usuario.eh(dto.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Você só pode editar os seus próprios dados.");
         }
 
         Musico musico = musicoRepository.findById(dto.getId()).orElseThrow(() ->
@@ -73,14 +103,19 @@ public class MusicoService {
         musico.setNome(dados.getNome());
         musico.setIdade(dados.getIdade());
         musico.setLogin(dados.getLogin());
-        musico.setSenha(dados.getSenha() == null || dados.getSenha().isBlank() ? senhaAtual : dados.getSenha());
-        musico.setTipo(dados.getTipo());
+        musico.setSenha(dados.getSenha() == null || dados.getSenha().isBlank()
+                ? senhaAtual : criptografia.encode(dados.getSenha()));
+        if (usuario.ehDiretoria()) {
+            musico.setTipo(dados.getTipo());
+        }
         // Se a lista de instrumentos não veio, mantém a atual
         if (!dados.getInstrumentos().isEmpty()) {
             musico.setInstrumentos(dados.getInstrumentos());
             musico.setInstrumento(dados.getInstrumento());
         }
-        musico.setAtivo(dados.getAtivo() == null ? true : dados.getAtivo());
+        if (usuario.ehDiretoria()) {
+            musico.setAtivo(dados.getAtivo() == null ? true : dados.getAtivo());
+        }
         if (!musicoRepository.existsById(musico.getId())) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND,
                     "Musico com id: " + musico.getId() + " não encontrado");
@@ -89,7 +124,7 @@ public class MusicoService {
     }
 
     @Transactional
-    public Musico excluir(long id) {
+    public MusicoResponseDTO excluir(long id) {
         Musico musico = musicoRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Musico com id: " + id + " não encontrado"));
@@ -100,18 +135,46 @@ public class MusicoService {
             aviso.setAutor(null);
         }
         musicoRepository.delete(musico);
-        return musico;
+        return new MusicoResponseDTO(musico);
     }
 
-    @Transactional(readOnly = true)
-    public MusicoResponseDTO login(String login, String senha) {
-        Musico musico = musicoRepository.findByLoginAndSenha(login, senha)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.UNAUTHORIZED, "Login ou senha inválidos"));
-        if (Boolean.FALSE.equals(musico.getAtivo())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Usuário suspenso");
+    /**
+     * Confere login e senha e devolve o token de acesso.
+     * Senhas antigas, salvas sem criptografia, são criptografadas no primeiro login certo.
+     */
+    @Transactional
+    public LoginResponseDTO login(String login, String senha) {
+        Musico musico = musicoRepository.findByLogin(login == null ? "" : login.trim()).orElse(null);
+        if (musico == null || senha == null || !senhaConfere(musico, senha)) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Login ou senha inválidos");
         }
-        return new MusicoResponseDTO(musico);
+        if (!musico.estaAtivo()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Usuário desativado");
+        }
+        return new LoginResponseDTO(tokenService.gerar(musico), new MusicoResponseDTO(musico));
+    }
+
+    private boolean senhaConfere(Musico musico, String senha) {
+        String salva = musico.getSenha() == null ? "" : musico.getSenha();
+        if (salva.startsWith("$2")) {
+            return criptografia.matches(senha, salva);
+        }
+        // Senha antiga em texto puro: confere e já troca pela versão criptografada
+        if (salva.equals(senha)) {
+            musico.setSenha(criptografia.encode(senha));
+            musicoRepository.save(musico);
+            return true;
+        }
+        return false;
+    }
+
+    private boolean existeDiretoria() {
+        for (Musico musico : musicoRepository.findAll()) {
+            if ("diretoria".equalsIgnoreCase(musico.getTipo()) && musico.estaAtivo()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Transactional(readOnly = true)

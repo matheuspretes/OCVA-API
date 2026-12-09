@@ -3,6 +3,8 @@ package br.cefetmg.ocva.model;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
@@ -33,6 +35,8 @@ public class Musico {
     @Column(length=60, nullable = false, unique=true)
     private String login;
 
+    // Hash BCrypt da senha (60 caracteres); nunca é enviado nas respostas da API
+    @JsonIgnore
     @Column(length=60, nullable = false)
     private String senha;
 

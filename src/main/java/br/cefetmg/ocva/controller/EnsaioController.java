@@ -17,6 +17,8 @@ import br.cefetmg.ocva.model.Ensaio;
 import br.cefetmg.ocva.dto.EnsaioRequestDTO;
 import br.cefetmg.ocva.dto.EnsaioResponseDTO;
 import br.cefetmg.ocva.service.EnsaioService;
+import br.cefetmg.ocva.seguranca.UsuarioLogado;
+import jakarta.servlet.http.HttpServletRequest;
 
 @RestController
 @RequestMapping("/api/v1/ensaios")
@@ -40,7 +42,9 @@ public class EnsaioController {
     }
 
     @PostMapping
-    public EnsaioResponseDTO inserir(@RequestBody EnsaioRequestDTO dto) {
+    public EnsaioResponseDTO inserir(@RequestBody EnsaioRequestDTO dto, HttpServletRequest requisicao) {
+        // Quem marca é sempre quem está logado
+        dto.setCriadorId(UsuarioLogado.da(requisicao).id());
         return service.inserir(dto);
     }
 

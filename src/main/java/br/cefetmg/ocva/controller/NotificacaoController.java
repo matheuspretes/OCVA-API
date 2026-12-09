@@ -17,6 +17,8 @@ import br.cefetmg.ocva.dto.DispositivoRequestDTO;
 import br.cefetmg.ocva.model.Musico;
 import br.cefetmg.ocva.repository.MusicoRepository;
 import br.cefetmg.ocva.service.NotificacaoService;
+import br.cefetmg.ocva.seguranca.UsuarioLogado;
+import jakarta.servlet.http.HttpServletRequest;
 
 @RestController
 @RequestMapping("/api/v1/notificacoes")
@@ -39,8 +41,9 @@ public class NotificacaoController {
 
     // O front chama ao ativar as notificações no aparelho
     @PostMapping("/dispositivos")
-    public void registrar(@RequestBody DispositivoRequestDTO dto) {
-        service.registrarDispositivo(dto.getMusicoId(), dto.getToken());
+    public void registrar(@RequestBody DispositivoRequestDTO dto, HttpServletRequest requisicao) {
+        // O aparelho é sempre cadastrado para quem está logado
+        service.registrarDispositivo(UsuarioLogado.da(requisicao).id(), dto.getToken());
     }
 
     // O front chama ao desativar as notificações ou sair da conta
